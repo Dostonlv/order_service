@@ -1,0 +1,114 @@
+syntax = "proto3";
+
+package swiftorder.events;
+
+option go_package = "github.com/swiftorder/proto/events";
+
+// ─────────────────────────────────────────
+// KAFKA EVENT SCHEMAS
+// Shared across all services for event-driven communication
+//
+// Topics:
+//   orders.events     → published by Order Service
+//   inventory.events  → published by Inventory Service
+//   payments.events   → published by Payment Service
+//
+// Every Kafka message is wrapped in Event envelope.
+// Use trace_id for distributed tracing across services.
+// ─────────────────────────────────────────
+
+message Event {
+  string event_id = 1;      // unique UUID per event
+  string event_type = 2;    // e.g. "order.placed", "payment.succeeded"
+  string aggregate_id = 3;  // primary entity ID (order_id, payment_id, etc.)
+  string user_id = 4;
+  string occurred_at = 5;   // ISO 8601
+  string trace_id = 6;      // for distributed tracing
+
+  oneof payload {
+    OrderPlacedEvent order_placed = 10;
+    OrderCancelledEvent order_cancelled = 11;
+    InventoryReservedEvent inventory_reserved = 20;
+    InventoryReservationFailedEvent inventory_reservation_failed = 21;
+    InventoryReleasedEvent inventory_released = 22;
+    PaymentSucceededEvent payment_succeeded = 30;
+    PaymentFailedEvent payment_failed = 31;
+    PaymentRefundedEvent payment_refunded = 32;
+  }
+}
+
+// ─────────────────────────────────────────
+// ORDER EVENTS  (topic: orders.events)
+// ─────────────────────────────────────────
+
+message OrderItem {
+  string product_id = 1;
+  string product_name = 2;
+  double unit_price = 3;
+  int32 quantity = 4;
+}
+
+message OrderPlacedEvent {
+  string order_id = 1;
+  string user_id = 2;
+  repeated OrderItem items = 3;
+  double total_amount = 4;
+}
+
+message OrderCancelledEvent {
+  string order_id = 1;
+  string user_id = 2;
+  optional string reason = 3;
+}
+
+// ─────────────────────────────────────────
+// INVENTORY EVENTS  (topic: inventory.events)
+// ─────────────────────────────────────────
+
+message ReservedItem {
+  string product_id = 1;
+  int32 quantity = 2;
+}
+
+message InventoryReservedEvent {
+  string order_id = 1;
+  repeated ReservedItem items = 2;
+}
+
+message InventoryReservationFailedEvent {
+  string order_id = 1;
+  string reason = 2;
+  repeated string unavailable_product_ids = 3;
+}
+
+message InventoryReleasedEvent {
+  string order_id = 1;
+  repeated ReservedItem items = 2;
+  string reason = 3; // e.g. "payment_failed", "order_cancelled"
+}
+
+// ─────────────────────────────────────────
+// PAYMENT EVENTS  (topic: payments.events)
+// ─────────────────────────────────────────
+
+message PaymentSucceededEvent {
+  string order_id = 1;
+  string payment_id = 2;
+  string stripe_payment_intent_id = 3;
+  double amount = 4;
+  string currency = 5;
+}
+
+message PaymentFailedEvent {
+  string order_id = 1;
+  string payment_id = 2;
+  string reason = 3;
+  optional string stripe_error_code = 4;
+}
+
+message PaymentRefundedEvent {
+  string order_id = 1;
+  string payment_id = 2;
+  double refunded_amount = 3;
+  optional string reason = 4;
+}

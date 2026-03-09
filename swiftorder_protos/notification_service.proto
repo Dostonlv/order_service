@@ -1,0 +1,95 @@
+syntax = "proto3";
+
+package swiftorder.notification;
+
+import "google/protobuf/empty.proto";
+
+option go_package = "github.com/swiftorder/proto/notification";
+
+// ─────────────────────────────────────────
+// NOTIFICATION SERVICE
+// Used by: API Gateway (ListNotifications, MarkAsRead, MarkAllAsRead)
+//
+// NOTE: Sending is fully event-driven via Kafka.
+//       This service consumes events from all domain topics
+//       and dispatches via Telegram (primary channel).
+//       gRPC is only for querying notification history.
+// ─────────────────────────────────────────
+
+service NotificationService {
+  rpc ListNotifications(ListNotificationsRequest) returns (ListNotificationsResponse);
+  rpc MarkAsRead(MarkAsReadRequest) returns (google.protobuf.Empty);
+  rpc MarkAllAsRead(MarkAllAsReadRequest) returns (MarkAllAsReadResponse);
+}
+
+// ── Enums ────────────────────────────────
+
+enum NotificationChannel {
+  CHANNEL_UNSPECIFIED = 0;
+  CHANNEL_TELEGRAM = 1;
+  CHANNEL_EMAIL = 2;
+  CHANNEL_SMS = 3;
+}
+
+enum NotificationType {
+  TYPE_UNSPECIFIED = 0;
+  TYPE_ORDER_CONFIRMED = 1;
+  TYPE_ORDER_CANCELLED = 2;
+  TYPE_PAYMENT_FAILED = 3;
+  TYPE_PAYMENT_SUCCEEDED = 4;
+}
+
+enum NotificationStatus {
+  STATUS_UNSPECIFIED = 0;
+  STATUS_PENDING = 1;
+  STATUS_SENT = 2;
+  STATUS_FAILED = 3;
+}
+
+// ── Models ───────────────────────────────
+
+message Notification {
+  string id = 1;
+  string user_id = 2;
+  NotificationChannel channel = 3;
+  NotificationType type = 4;
+  string payload_json = 5;
+  NotificationStatus status = 6;
+  bool read = 7;
+  optional string sent_at = 8;
+  string created_at = 9;
+}
+
+// ── List Notifications ───────────────────
+
+message ListNotificationsRequest {
+  string user_id = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+  optional bool unread_only = 4;
+}
+
+message ListNotificationsResponse {
+  repeated Notification notifications = 1;
+  int32 total = 2;
+  int32 unread_count = 3;
+  int32 page = 4;
+  int32 page_size = 5;
+}
+
+// ── Mark As Read ─────────────────────────
+
+message MarkAsReadRequest {
+  string notification_id = 1;
+  string user_id = 2;
+}
+
+// ── Mark All As Read ─────────────────────
+
+message MarkAllAsReadRequest {
+  string user_id = 1;
+}
+
+message MarkAllAsReadResponse {
+  int32 updated_count = 1;
+}

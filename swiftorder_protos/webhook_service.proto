@@ -1,0 +1,152 @@
+syntax = "proto3";
+
+package swiftorder.webhook;
+
+import "google/protobuf/empty.proto";
+
+option go_package = "github.com/swiftorder/proto/webhook";
+
+// ─────────────────────────────────────────
+// WEBHOOK SERVICE
+// Used by: API Gateway (manage user webhook endpoints)
+//
+// Flow:
+//   User registers endpoint via gRPC
+//   → Webhook Service consumes all domain Kafka topics
+//   → Matches events to subscribed endpoints
+//   → Inserts webhook_delivery rows
+//   → Worker retries with exponential backoff
+// ─────────────────────────────────────────
+
+service WebhookService {
+  rpc CreateEndpoint(CreateEndpointRequest) returns (WebhookEndpoint);
+  rpc ListEndpoints(ListEndpointsRequest) returns (ListEndpointsResponse);
+  rpc GetEndpoint(GetEndpointRequest) returns (WebhookEndpoint);
+  rpc UpdateEndpoint(UpdateEndpointRequest) returns (WebhookEndpoint);
+  rpc DeleteEndpoint(DeleteEndpointRequest) returns (google.protobuf.Empty);
+  rpc SetEndpointActive(SetEndpointActiveRequest) returns (WebhookEndpoint);
+  rpc ListDeliveries(ListDeliveriesRequest) returns (ListDeliveriesResponse);
+  rpc RetryDelivery(RetryDeliveryRequest) returns (WebhookDelivery);
+}
+
+// ── Enums ────────────────────────────────
+
+enum HttpMethod {
+  HTTP_METHOD_UNSPECIFIED = 0;
+  HTTP_METHOD_POST = 1;
+  HTTP_METHOD_PUT = 2;
+}
+
+enum DeliveryStatus {
+  DELIVERY_STATUS_UNSPECIFIED = 0;
+  DELIVERY_STATUS_PENDING = 1;
+  DELIVERY_STATUS_SUCCEEDED = 2;
+  DELIVERY_STATUS_FAILED = 3;
+  DELIVERY_STATUS_EXHAUSTED = 4;
+}
+
+// ── Models ───────────────────────────────
+
+message WebhookEndpoint {
+  string id = 1;
+  string user_id = 2;
+  string url = 3;
+  HttpMethod method = 4;
+  repeated string event_types = 5;
+  map<string, string> headers = 6;
+  bool is_active = 7;
+  string created_at = 8;
+  // secret intentionally excluded from responses
+}
+
+message WebhookDelivery {
+  string id = 1;
+  string endpoint_id = 2;
+  string event_type = 3;
+  string payload_json = 4;
+  DeliveryStatus status = 5;
+  int32 attempt_count = 6;
+  int32 max_attempts = 7;
+  optional string next_retry_at = 8;
+  optional int32 last_response_status = 9;
+  optional string last_response_body = 10;
+  string created_at = 11;
+  string updated_at = 12;
+}
+
+// ── Create Endpoint ──────────────────────
+
+message CreateEndpointRequest {
+  string user_id = 1;
+  string url = 2;
+  HttpMethod method = 3;
+  repeated string event_types = 4;
+  map<string, string> headers = 5;
+}
+
+// ── List Endpoints ───────────────────────
+
+message ListEndpointsRequest {
+  string user_id = 1;
+}
+
+message ListEndpointsResponse {
+  repeated WebhookEndpoint endpoints = 1;
+}
+
+// ── Get Endpoint ─────────────────────────
+
+message GetEndpointRequest {
+  string endpoint_id = 1;
+  string user_id = 2;
+}
+
+// ── Update Endpoint ──────────────────────
+
+message UpdateEndpointRequest {
+  string endpoint_id = 1;
+  string user_id = 2;
+  optional string url = 3;
+  optional HttpMethod method = 4;
+  repeated string event_types = 5;
+  map<string, string> headers = 6;
+}
+
+// ── Delete Endpoint ──────────────────────
+
+message DeleteEndpointRequest {
+  string endpoint_id = 1;
+  string user_id = 2;
+}
+
+// ── Set Active ───────────────────────────
+
+message SetEndpointActiveRequest {
+  string endpoint_id = 1;
+  string user_id = 2;
+  bool is_active = 3;
+}
+
+// ── List Deliveries ──────────────────────
+
+message ListDeliveriesRequest {
+  string endpoint_id = 1;
+  string user_id = 2;
+  optional DeliveryStatus status_filter = 3;
+  int32 page = 4;
+  int32 page_size = 5;
+}
+
+message ListDeliveriesResponse {
+  repeated WebhookDelivery deliveries = 1;
+  int32 total = 2;
+  int32 page = 3;
+  int32 page_size = 4;
+}
+
+// ── Retry Delivery ───────────────────────
+
+message RetryDeliveryRequest {
+  string delivery_id = 1;
+  string user_id = 2;
+}

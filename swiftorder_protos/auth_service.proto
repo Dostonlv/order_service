@@ -1,0 +1,104 @@
+syntax = "proto3";
+
+package swiftorder.auth;
+
+import "google/protobuf/empty.proto";
+
+option go_package = "github.com/swiftorder/proto/auth";
+
+// ─────────────────────────────────────────
+// AUTH SERVICE
+// Used by: API Gateway (all user-facing auth ops)
+//          All services (ValidateToken on every request)
+// ─────────────────────────────────────────
+
+service AuthService {
+  rpc Register(RegisterRequest) returns (RegisterResponse);
+  rpc Login(LoginRequest) returns (AuthTokens);
+  rpc ValidateToken(ValidateTokenRequest) returns (ValidateTokenResponse);
+  rpc RefreshToken(RefreshTokenRequest) returns (AuthTokens);
+  rpc Logout(LogoutRequest) returns (google.protobuf.Empty);
+  rpc LinkIdentity(LinkIdentityRequest) returns (google.protobuf.Empty);
+  rpc OAuthLogin(OAuthLoginRequest) returns (AuthTokens);
+}
+
+// ── Enums ────────────────────────────────
+
+enum IdentityProvider {
+  PROVIDER_UNSPECIFIED = 0;
+  PROVIDER_TELEGRAM = 1;
+  PROVIDER_GOOGLE = 2;
+  PROVIDER_GITHUB = 3;
+}
+
+// ── Shared Models ────────────────────────
+
+message AuthTokens {
+  string access_token = 1;
+  string refresh_token = 2;
+  int64 expires_at = 3;
+}
+
+// ── Register ─────────────────────────────
+
+message RegisterRequest {
+  string email = 1;
+  string password = 2;
+  string full_name = 3;
+}
+
+message RegisterResponse {
+  string user_id = 1;
+  AuthTokens tokens = 2;
+}
+
+// ── Login ────────────────────────────────
+
+message LoginRequest {
+  string email = 1;
+  string password = 2;
+}
+
+// ── Validate Token ───────────────────────
+
+message ValidateTokenRequest {
+  string access_token = 1;
+}
+
+message ValidateTokenResponse {
+  bool valid = 1;
+  optional string user_id = 2;
+  optional string email = 3;
+  optional string full_name = 4;
+}
+
+// ── Refresh Token ────────────────────────
+
+message RefreshTokenRequest {
+  string refresh_token = 1;
+}
+
+// ── Logout ───────────────────────────────
+
+message LogoutRequest {
+  string refresh_token = 1;
+}
+
+// ── OAuth / External Provider ────────────
+
+message OAuthLoginRequest {
+  IdentityProvider provider = 1;
+  string provider_user_id = 2;
+  string provider_token = 3;
+  string full_name = 4;
+  map<string, string> provider_data = 5;
+}
+
+// ── Link Identity ────────────────────────
+
+message LinkIdentityRequest {
+  string user_id = 1;
+  IdentityProvider provider = 2;
+  string provider_user_id = 3;
+  map<string, string> provider_data = 4;
+}

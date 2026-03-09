@@ -1,0 +1,89 @@
+syntax = "proto3";
+
+package swiftorder.inventory;
+
+option go_package = "github.com/swiftorder/proto/inventory";
+
+// ─────────────────────────────────────────
+// INVENTORY SERVICE
+// Used by: Order Service (CheckAvailabilityBatch before placing order)
+//          Admin (SetStock, AddStock, GetStock)
+//
+// NOTE: ReserveStock, DeductStock, ReleaseReservation are
+//       triggered via Kafka events, NOT gRPC calls.
+//       gRPC is only for synchronous availability checks and admin ops.
+// ─────────────────────────────────────────
+
+service InventoryService {
+  rpc CheckAvailability(CheckAvailabilityRequest) returns (CheckAvailabilityResponse);
+  rpc CheckAvailabilityBatch(CheckAvailabilityBatchRequest) returns (CheckAvailabilityBatchResponse);
+  rpc GetStock(GetStockRequest) returns (StockLevel);
+  rpc SetStock(SetStockRequest) returns (StockLevel);
+  rpc AddStock(AddStockRequest) returns (StockLevel);
+}
+
+// ── Models ───────────────────────────────
+
+message StockLevel {
+  string product_id = 1;
+  int32 quantity = 2;
+  int32 reserved_quantity = 3;
+  int32 available_quantity = 4;
+  int64 version = 5;
+  string updated_at = 6;
+}
+
+// ── Check Availability ───────────────────
+
+message CheckAvailabilityRequest {
+  string product_id = 1;
+  int32 requested_quantity = 2;
+}
+
+message CheckAvailabilityResponse {
+  bool available = 1;
+  int32 available_quantity = 2;
+  string product_id = 3;
+}
+
+// ── Batch Check ──────────────────────────
+
+message AvailabilityItem {
+  string product_id = 1;
+  int32 requested_quantity = 2;
+}
+
+message AvailabilityResult {
+  string product_id = 1;
+  bool available = 2;
+  int32 available_quantity = 3;
+}
+
+message CheckAvailabilityBatchRequest {
+  repeated AvailabilityItem items = 1;
+}
+
+message CheckAvailabilityBatchResponse {
+  repeated AvailabilityResult results = 1;
+  bool all_available = 2;
+}
+
+// ── Get Stock ────────────────────────────
+
+message GetStockRequest {
+  string product_id = 1;
+}
+
+// ── Set Stock ────────────────────────────
+
+message SetStockRequest {
+  string product_id = 1;
+  int32 quantity = 2;
+}
+
+// ── Add Stock ────────────────────────────
+
+message AddStockRequest {
+  string product_id = 1;
+  int32 quantity_to_add = 2;
+}

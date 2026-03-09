@@ -1,0 +1,3 @@
+[submodule "swiftorder_protos"]
+	path = swiftorder_protos
+	url = git@gitlab.com:swiftorder/swiftorder_protos.git

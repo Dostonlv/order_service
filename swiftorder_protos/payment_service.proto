@@ -1,0 +1,79 @@
+syntax = "proto3";
+
+package swiftorder.payment;
+
+option go_package = "github.com/swiftorder/proto/payment";
+
+// ─────────────────────────────────────────
+// PAYMENT SERVICE
+// Used by: API Gateway (GetPayment, ListPayments, RefundPayment)
+//
+// NOTE: Payment initiation is Kafka-driven, NOT gRPC.
+//       Payment Service consumes "inventory.reserved" → calls Stripe
+//       → publishes "payment.succeeded" or "payment.failed".
+//
+//       Stripe sends webhook callbacks to an internal HTTP endpoint,
+//       deduplicated via stripe_webhook_events table.
+//
+//       gRPC here is read-only + refund only.
+// ─────────────────────────────────────────
+
+service PaymentService {
+  rpc GetPayment(GetPaymentRequest) returns (Payment);
+  rpc ListPayments(ListPaymentsRequest) returns (ListPaymentsResponse);
+  rpc RefundPayment(RefundPaymentRequest) returns (Payment);
+}
+
+// ── Enums ────────────────────────────────
+
+enum PaymentStatus {
+  PAYMENT_STATUS_UNSPECIFIED = 0;
+  PAYMENT_STATUS_PENDING = 1;
+  PAYMENT_STATUS_SUCCEEDED = 2;
+  PAYMENT_STATUS_FAILED = 3;
+  PAYMENT_STATUS_REFUNDED = 4;
+}
+
+// ── Models ───────────────────────────────
+
+message Payment {
+  string id = 1;
+  string order_id = 2;
+  string stripe_payment_intent_id = 3;
+  optional string stripe_customer_id = 4;
+  PaymentStatus status = 5;
+  double amount = 6;
+  string currency = 7;
+  string attempted_at = 8;
+  string updated_at = 9;
+}
+
+// ── Get Payment ──────────────────────────
+
+message GetPaymentRequest {
+  string order_id = 1;
+  string user_id = 2;
+}
+
+// ── List Payments ────────────────────────
+
+message ListPaymentsRequest {
+  string user_id = 1;
+  int32 page = 2;
+  int32 page_size = 3;
+}
+
+message ListPaymentsResponse {
+  repeated Payment payments = 1;
+  int32 total = 2;
+  int32 page = 3;
+  int32 page_size = 4;
+}
+
+// ── Refund ───────────────────────────────
+
+message RefundPaymentRequest {
+  string order_id = 1;
+  string user_id = 2;
+  optional string reason = 3;
+}
